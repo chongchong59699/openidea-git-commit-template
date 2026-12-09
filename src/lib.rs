@@ -491,6 +491,29 @@ mod tests {
     }
 
     #[test]
+    fn applying_an_unchanged_form_keeps_every_footer() {
+        let host = MockHost::install();
+        let original = "fix: subject\n\nCloses #12\n\nFixes #34";
+        host.set_commit_draft(Some(CommitDraft {
+            message: original.into(),
+            amend: false,
+            revision: 9,
+            changes: vec![],
+        }));
+
+        let mut plugin = GitCommitTemplate::default();
+        plugin.run_command("open", &host.invocation(), None).unwrap();
+        // Send back exactly the form the page was given, as clicking OK without edits does.
+        let init: Value = serde_json::from_str(&host.view_messages()[0].1).unwrap();
+        let apply = json!({ "op": "apply", "form": init["form"] });
+        plugin
+            .handle(DIALOG_ID, ViewEvent::Message(apply.to_string()), &host.invocation())
+            .unwrap();
+
+        assert_eq!(host.commit_draft().unwrap().message, original);
+    }
+
+    #[test]
     fn commit_checker_localizes_messages_for_en_and_zh() {
         let host = MockHost::install();
         let mut plugin = GitCommitTemplate::default();

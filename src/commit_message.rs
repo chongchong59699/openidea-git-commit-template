@@ -177,11 +177,11 @@ pub fn parse_commit_message(raw: &str, default_type: &str, default_wrap_72: bool
     }
 
     let mut body_parts: Vec<String> = Vec::new();
-    for block in rest.split("\n\n") {
-        let block = block.trim();
-        if block.is_empty() {
-            continue;
-        }
+    let blocks: Vec<&str> = rest.split("\n\n").map(str::trim).filter(|b| !b.is_empty()).collect();
+    // The form holds one issue keyword: the one of the last issue footer, as written last
+    // it sits right before the formatted footer and re-editing gives the same text back.
+    let footer_keyword = blocks.iter().rev().find_map(|b| parse_issues_block(b).map(|(kw, _)| kw));
+    for block in blocks {
         if block.eq_ignore_ascii_case("[skip ci]") || block.eq_ignore_ascii_case("[ci skip]") {
             form.skip_ci = true;
             continue;
@@ -190,12 +190,26 @@ pub fn parse_commit_message(raw: &str, default_type: &str, default_wrap_72: bool
             .strip_prefix("BREAKING CHANGE:")
             .or_else(|| block.strip_prefix("BREAKING-CHANGE:"))
         {
-            form.breaking = after.trim().to_string();
+            // Later notes stay whole (prefix included) after the first, so formatting
+            // gives every one of them back instead of keeping only the last.
+            if form.breaking.is_empty() {
+                form.breaking = after.trim().to_string();
+            } else {
+                form.breaking = format!("{}\n\n{block}", form.breaking);
+            }
             continue;
         }
         if let Some((kw, issues)) = parse_issues_block(block) {
-            form.issue_keyword = kw;
-            form.issues = issues;
+            // Footers with that keyword are merged into the field; a footer with another
+            // keyword stays in the body as written, so no reference is ever dropped.
+            if footer_keyword.as_deref() != Some(kw.as_str()) {
+                body_parts.push(block.to_string());
+            } else if form.issues.is_empty() {
+                form.issue_keyword = kw;
+                form.issues = issues;
+            } else {
+                form.issues = format!("{}, {issues}", form.issues);
+            }
             continue;
         }
         body_parts.push(block.to_string());
@@ -618,6 +632,37 @@ mod tests {
         assert_eq!(parsed.scope, "ui");
         assert_eq!(parsed.subject, "调整按钮间距");
         assert_eq!(format_commit_message(&parsed), "feat(ui): 调整按钮间距");
+    }
+
+    #[test]
+    fn keeps_every_issue_footer_when_re_editing() {
+        // The registry review's case: two footer paragraphs with different keywords.
+        let original = "fix: subject\n\nCloses #12\n\nFixes #34";
+        let parsed = parse_commit_message(original, "feat", true);
+        assert_eq!((parsed.issue_keyword.as_str(), parsed.issues.as_str()), ("Fixes", "#34"));
+        assert_eq!(parsed.body, "Closes #12");
+        assert_eq!(format_commit_message(&parsed), original);
+
+        // Same keyword: the references are merged into one footer.
+        let same = parse_commit_message("fix: subject\n\nCloses #12\n\nCloses #34", "feat", true);
+        assert_eq!(same.issues, "#12, #34");
+        assert_eq!(format_commit_message(&same), "fix: subject\n\nCloses #12, #34");
+
+        // With a real body, three footers: nothing is lost and the result is stable.
+        let original = "feat(api): add search\n\nIndex titles.\n\nCloses #1\n\nResolves #2\n\nCloses #3";
+        let once = format_commit_message(&parse_commit_message(original, "feat", true));
+        for reference in ["#1", "#2", "#3", "Index titles.", "Resolves"] {
+            assert!(once.contains(reference), "{reference} missing from {once:?}");
+        }
+        let twice = format_commit_message(&parse_commit_message(&once, "feat", true));
+        assert_eq!(once, twice);
+    }
+
+    #[test]
+    fn keeps_every_breaking_change_note_when_re_editing() {
+        let original = "feat!: drop v1\n\nBREAKING CHANGE: remove /v1 routes\n\nBREAKING CHANGE: rename config keys";
+        let parsed = parse_commit_message(original, "feat", true);
+        assert_eq!(format_commit_message(&parsed), original);
     }
 
     #[test]
