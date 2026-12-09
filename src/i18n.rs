@@ -42,22 +42,6 @@ impl UiLocale {
         }
     }
 
-    pub fn empty_subject_error(self) -> &'static str {
-        match self {
-            Self::ZhCn => "请填写简短说明（提交标题不能为空）。",
-            Self::ZhTw => "請填寫簡短說明（提交標題不能為空）。",
-            Self::Ja => "件名（短い説明）を入力してください。",
-            Self::Ko => "짧은 설명(커밋 제목)을 입력해 주세요.",
-            Self::Fr => "Veuillez saisir une description courte (le sujet ne peut pas être vide).",
-            Self::Es => "Introduce una descripción breve (el asunto no puede estar vacío).",
-            Self::Pt => "Informe uma descrição curta (o título não pode ficar vazio).",
-            Self::Pl => "Wprowadź krótki opis (temat commita nie może być pusty).",
-            Self::Tr => "Lütfen kısa bir açıklama girin (commit başlığı boş olamaz).",
-            Self::Ru => "Введите краткое описание (заголовок коммита не может быть пустым).",
-            Self::En => "Please enter a short description (commit subject cannot be empty).",
-        }
-    }
-
     pub fn no_git_repo_warning(self) -> &'static str {
         match self {
             Self::ZhCn => "当前窗口未检测到 Git 仓库，请先打开包含 Git 仓库的项目。",

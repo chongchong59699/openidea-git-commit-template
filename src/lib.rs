@@ -3,7 +3,7 @@ mod i18n;
 
 use commit_message::{
     CommitForm, HEADER_WARN_LENGTH, format_commit_message, is_known_commit_type,
-    parse_commit_message, validate_conventional_commit, validate_form,
+    parse_commit_message, validate_conventional_commit,
 };
 use i18n::UiLocale;
 use openidea_plugin::commit::{CommitChecks, CommitProblem};
@@ -21,8 +21,18 @@ const STORAGE_LAST_TYPE: &str = "last_type";
 const STORAGE_WRAP_72: &str = "wrap_72";
 const MAX_SCOPES: usize = 20;
 
+/// The draft read when the dialog opened. `pending_commit` saves editors and
+/// diffs every included file, so it is read once per opening and reused for the
+/// page's `ready` and for Apply (a stale revision falls back to a fresh read).
+struct CachedDraft {
+    form: CommitForm,
+    revision: u64,
+}
+
 #[derive(Default)]
-pub struct GitCommitTemplate;
+pub struct GitCommitTemplate {
+    cached: Option<CachedDraft>,
+}
 
 impl GitCommitTemplate {
     fn current_locale() -> (String, UiLocale) {
@@ -86,16 +96,25 @@ impl GitCommitTemplate {
         let _ = host::storage::set(STORAGE_WRAP_72, if wrap_72 { "true" } else { "false" });
     }
 
-    fn load_form_from_pending_commit() -> CommitForm {
+    fn form_from_draft(draft: Option<&CommitDraft>) -> CommitForm {
         let (default_type, default_wrap_72) = Self::load_defaults();
-        match host::pending_commit() {
-            Ok(Some(draft)) => parse_commit_message(&draft.message, &default_type, default_wrap_72),
-            _ => CommitForm {
+        match draft {
+            Some(draft) => parse_commit_message(&draft.message, &default_type, default_wrap_72),
+            None => CommitForm {
                 commit_type: default_type,
                 wrap_72: default_wrap_72,
                 ..CommitForm::default()
             },
         }
+    }
+
+    /// Reads the pending commit once and caches it; `None` when there is no repository.
+    fn refresh_cache(&mut self) -> Result<Option<&CachedDraft>, Error> {
+        self.cached = host::pending_commit()?.map(|draft| CachedDraft {
+            form: Self::form_from_draft(Some(&draft)),
+            revision: draft.revision,
+        });
+        Ok(self.cached.as_ref())
     }
 
     fn build_preview_json(form: &CommitForm) -> Value {
@@ -115,23 +134,29 @@ impl GitCommitTemplate {
         let _ = host::post_view_message(DIALOG_ID, &message.to_string());
     }
 
-    fn send_init_from_pending_commit() {
+    /// Sends the cached draft to the page (reads it only when nothing is cached).
+    fn post_init(&mut self) -> Result<(), Error> {
+        if self.cached.is_none() {
+            self.refresh_cache()?;
+        }
+        let form = match &self.cached {
+            Some(cached) => cached.form.clone(),
+            None => Self::form_from_draft(None),
+        };
         let (locale_tag, _) = Self::current_locale();
-        let form = Self::load_form_from_pending_commit();
-        let scopes = Self::load_scopes();
-        let preview = Self::build_preview_json(&form);
         Self::post_json(&json!({
             "op": "init",
             "locale": locale_tag,
             "form": form,
-            "scopes": scopes,
-            "preview": preview,
+            "scopes": Self::load_scopes(),
+            "preview": Self::build_preview_json(&form),
         }));
+        Ok(())
     }
 
-    fn open_dialog() -> Result<(), Error> {
-        let (_, locale) = Self::current_locale();
-        if host::pending_commit()?.is_none() {
+    fn open_dialog(&mut self) -> Result<(), Error> {
+        if self.refresh_cache()?.is_none() {
+            let (_, locale) = Self::current_locale();
             host::notify(
                 NotificationLevel::Warning,
                 "Git Commit Template",
@@ -139,27 +164,22 @@ impl GitCommitTemplate {
             );
             return Ok(());
         }
-
         host::reveal_view(DIALOG_ID)?;
-        Self::send_init_from_pending_commit();
-        Ok(())
+        // A dialog that is already open doesn't load again (no `ready`): refresh it now.
+        self.post_init()
     }
 
     fn apply_form(&mut self, form: CommitForm) -> Result<(), Error> {
         let (_, locale) = Self::current_locale();
-        if let Err(validation_msg) = validate_form(&form, locale) {
-            Self::post_json(&json!({
-                "op": "error",
-                "message": validation_msg,
-            }));
-            return Ok(());
-        }
-
         let formatted = format_commit_message(&form);
         Self::save_defaults(&form.commit_type, form.wrap_72);
         let _ = Self::remember_scope(&form.scope);
 
-        let Some(draft) = host::pending_commit()? else {
+        let revision = match &self.cached {
+            Some(cached) => Some(cached.revision),
+            None => self.refresh_cache()?.map(|c| c.revision),
+        };
+        let Some(revision) = revision else {
             Self::post_json(&json!({
                 "op": "error",
                 "message": locale.no_git_repo_warning(),
@@ -167,23 +187,25 @@ impl GitCommitTemplate {
             return Ok(());
         };
 
-        match host::set_commit_message(draft.revision, &formatted) {
-            Ok(()) => {
-                Self::post_json(&json!({ "op": "applied" }));
-                Ok(())
-            }
-            Err(Error::Stale) => {
-                if let Some(fresh) = host::pending_commit()? {
-                    host::set_commit_message(fresh.revision, &formatted)?;
-                    Self::post_json(&json!({ "op": "applied" }));
-                    Ok(())
-                } else {
+        let result = match host::set_commit_message(revision, &formatted) {
+            Err(Error::Stale) => match self.refresh_cache()?.map(|c| c.revision) {
+                Some(fresh) => host::set_commit_message(fresh, &formatted),
+                None => {
                     Self::post_json(&json!({
                         "op": "error",
                         "message": locale.stale_commit_error(),
                     }));
-                    Ok(())
+                    return Ok(());
                 }
+            },
+            other => other,
+        };
+
+        match result {
+            Ok(()) => {
+                self.cached = None;
+                Self::post_json(&json!({ "op": "applied" }));
+                Ok(())
             }
             Err(err) => {
                 Self::post_json(&json!({
@@ -205,7 +227,7 @@ impl Plugin for GitCommitTemplate {
     ) -> Result<Option<String>, Error> {
         match id {
             "open" => {
-                Self::open_dialog()?;
+                self.open_dialog()?;
                 Ok(None)
             }
             _ => Err(Error::NotFound(format!("command {id}"))),
@@ -252,49 +274,47 @@ impl Views for GitCommitTemplate {
         if view != DIALOG_ID {
             return Err(Error::NotFound(view.into()));
         }
-        if let ViewEvent::Message(raw) = event {
-            let Ok(v) = serde_json::from_str::<Value>(&raw) else {
-                return Ok(());
-            };
-            match v.get("op").and_then(Value::as_str) {
-                Some("ready") | Some("reload") => {
-                    Self::send_init_from_pending_commit();
-                    Ok(())
-                }
-                Some("preview") => {
-                    if let Some(form_val) = v.get("form") {
-                        if let Ok(form) = serde_json::from_value::<CommitForm>(form_val.clone()) {
-                            let preview = Self::build_preview_json(&form);
-                            Self::post_json(&json!({
-                                "op": "preview",
-                                "preview": preview,
-                            }));
-                        }
-                    }
-                    Ok(())
-                }
-                Some("remove-scope") => {
-                    if let Some(scope) = v.get("scope").and_then(Value::as_str) {
-                        let scopes = Self::remove_scope(scope);
-                        Self::post_json(&json!({
-                            "op": "scopes",
-                            "scopes": scopes,
-                        }));
-                    }
-                    Ok(())
-                }
-                Some("apply") => {
-                    if let Some(form_val) = v.get("form") {
-                        if let Ok(form) = serde_json::from_value::<CommitForm>(form_val.clone()) {
-                            return self.apply_form(form);
-                        }
-                    }
-                    Ok(())
-                }
-                _ => Ok(()),
+        if event.closed() {
+            self.cached = None;
+            return Ok(());
+        }
+        let ViewEvent::Message(raw) = event else {
+            return Ok(());
+        };
+        let Ok(v) = serde_json::from_str::<Value>(&raw) else {
+            return Ok(());
+        };
+        match v.get("op").and_then(Value::as_str) {
+            Some("ready") => self.post_init(),
+            Some("reload") => {
+                self.refresh_cache()?;
+                self.post_init()
             }
-        } else {
-            Ok(())
+            Some("preview") => {
+                if let Some(Ok(form)) =
+                    v.get("form").map(|f| serde_json::from_value::<CommitForm>(f.clone()))
+                {
+                    Self::post_json(&json!({
+                        "op": "preview",
+                        "preview": Self::build_preview_json(&form),
+                    }));
+                }
+                Ok(())
+            }
+            Some("remove-scope") => {
+                if let Some(scope) = v.get("scope").and_then(Value::as_str) {
+                    Self::post_json(&json!({
+                        "op": "scopes",
+                        "scopes": Self::remove_scope(scope),
+                    }));
+                }
+                Ok(())
+            }
+            Some("apply") => match v.get("form").map(|f| serde_json::from_value::<CommitForm>(f.clone())) {
+                Some(Ok(form)) => self.apply_form(form),
+                _ => Ok(()),
+            },
+            _ => Ok(()),
         }
     }
 }
@@ -305,6 +325,25 @@ register_plugin!(GitCommitTemplate, views, commit_checks);
 mod tests {
     use super::*;
     use openidea_plugin::mock::MockHost;
+
+    fn form_payload(subject: &str, scope: &str) -> String {
+        json!({
+            "op": "apply",
+            "form": {
+                "commitType": "feat",
+                "scope": scope,
+                "subject": subject,
+                "body": "",
+                "wrap72": true,
+                "breakingBang": false,
+                "breaking": "",
+                "issues": "",
+                "issueKeyword": "Closes",
+                "skipCi": false
+            }
+        })
+        .to_string()
+    }
 
     #[test]
     fn open_command_reveals_dialog_and_posts_localized_init() {
@@ -335,6 +374,35 @@ mod tests {
     }
 
     #[test]
+    fn page_ready_reuses_the_draft_read_when_opening() {
+        let host = MockHost::install();
+        host.set_commit_draft(Some(CommitDraft {
+            message: "docs: 初始草稿".into(),
+            amend: false,
+            revision: 2,
+            changes: vec![],
+        }));
+
+        let mut plugin = GitCommitTemplate::default();
+        plugin.run_command("open", &host.invocation(), None).unwrap();
+        // If `ready` read the draft again, it would see this later message.
+        host.set_commit_draft(Some(CommitDraft {
+            message: "chore: 之后的改动".into(),
+            amend: false,
+            revision: 2,
+            changes: vec![],
+        }));
+        plugin
+            .handle(DIALOG_ID, ViewEvent::Message(json!({ "op": "ready" }).to_string()), &host.invocation())
+            .unwrap();
+
+        let messages = host.view_messages();
+        assert_eq!(messages.len(), 2);
+        assert!(messages[1].1.contains("\"commitType\":\"docs\""));
+        assert!(messages[1].1.contains("初始草稿"));
+    }
+
+    #[test]
     fn apply_writes_commit_message_and_notifies_dialog_to_close() {
         let host = MockHost::install();
         host.set_commit_draft(Some(CommitDraft {
@@ -362,11 +430,7 @@ mod tests {
         });
 
         plugin
-            .handle(
-                DIALOG_ID,
-                ViewEvent::Message(payload.to_string()),
-                &host.invocation(),
-            )
+            .handle(DIALOG_ID, ViewEvent::Message(payload.to_string()), &host.invocation())
             .expect("apply should succeed");
 
         let updated = host.commit_draft().unwrap();
@@ -383,9 +447,8 @@ mod tests {
     }
 
     #[test]
-    fn apply_rejects_empty_subject_without_applied_signal() {
+    fn apply_with_empty_subject_writes_only_the_type_prefix() {
         let host = MockHost::install();
-        host.set_locale("en");
         host.set_commit_draft(Some(CommitDraft {
             message: String::new(),
             amend: false,
@@ -394,34 +457,37 @@ mod tests {
         }));
 
         let mut plugin = GitCommitTemplate::default();
-        let empty_payload = json!({
-            "op": "apply",
-            "form": {
-                "commitType": "feat",
-                "scope": "",
-                "subject": "   ",
-                "body": "",
-                "wrap72": true,
-                "breakingBang": false,
-                "breaking": "",
-                "issues": "",
-                "issueKeyword": "Closes",
-                "skipCi": false
-            }
-        });
-
+        plugin.run_command("open", &host.invocation(), None).unwrap();
         plugin
-            .handle(
-                DIALOG_ID,
-                ViewEvent::Message(empty_payload.to_string()),
-                &host.invocation(),
-            )
-            .expect("empty subject should return Ok with inline error");
+            .handle(DIALOG_ID, ViewEvent::Message(form_payload("   ", "")), &host.invocation())
+            .expect("an empty subject is allowed");
+        assert_eq!(host.commit_draft().unwrap().message, "feat: ");
 
-        assert_eq!(host.commit_draft().unwrap().message, "");
-        let messages = host.view_messages();
-        assert!(messages.iter().any(|(v, m)| v == DIALOG_ID && m.contains("\"op\":\"error\"")));
-        assert!(!messages.iter().any(|(_, m)| m.contains("\"op\":\"applied\"")));
+        plugin.run_command("open", &host.invocation(), None).unwrap();
+        plugin
+            .handle(DIALOG_ID, ViewEvent::Message(form_payload("", "api")), &host.invocation())
+            .unwrap();
+        assert_eq!(host.commit_draft().unwrap().message, "feat(api): ");
+        assert!(host.view_messages().iter().any(|(_, m)| m.contains("\"op\":\"applied\"")));
+    }
+
+    #[test]
+    fn apply_after_the_user_edits_the_commit_box_retries_with_a_fresh_revision() {
+        let host = MockHost::install();
+        host.set_commit_draft(Some(CommitDraft {
+            message: String::new(),
+            amend: false,
+            revision: 4,
+            changes: vec![],
+        }));
+
+        let mut plugin = GitCommitTemplate::default();
+        plugin.run_command("open", &host.invocation(), None).unwrap();
+        host.edit_commit_message("typed meanwhile");
+        plugin
+            .handle(DIALOG_ID, ViewEvent::Message(form_payload("新增登录", "")), &host.invocation())
+            .expect("a stale cached revision falls back to a fresh read");
+        assert_eq!(host.commit_draft().unwrap().message, "feat: 新增登录");
     }
 
     #[test]

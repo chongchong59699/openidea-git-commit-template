@@ -60,14 +60,6 @@ impl Default for CommitForm {
     }
 }
 
-/// Validates a [`CommitForm`] before writing it to the commit message box.
-pub fn validate_form(form: &CommitForm, locale: UiLocale) -> Result<(), String> {
-    if form.subject.trim().is_empty() {
-        return Err(locale.empty_subject_error().to_string());
-    }
-    Ok(())
-}
-
 /// Formats a [`CommitForm`] into a Conventional Commits message.
 pub fn format_commit_message(form: &CommitForm) -> String {
     let commit_type = form.commit_type.trim();
@@ -638,15 +630,18 @@ mod tests {
     }
 
     #[test]
-    fn rejects_empty_subject_on_validation() {
-        let form = CommitForm {
+    fn empty_subject_formats_only_the_type_prefix() {
+        let scoped = CommitForm {
             commit_type: "fix".into(),
             scope: "api".into(),
             subject: "   ".into(),
             ..CommitForm::default()
         };
-        assert!(validate_form(&form, UiLocale::En).is_err());
-        assert!(validate_form(&form, UiLocale::ZhCn).is_err());
+        assert_eq!(format_commit_message(&scoped), "fix(api): ");
+
+        let plain = CommitForm { commit_type: "docs".into(), ..CommitForm::default() };
+        assert_eq!(format_commit_message(&plain), "docs: ");
+        assert_eq!(parse_commit_message("docs: ", "feat", true).commit_type, "docs");
     }
 
     #[test]

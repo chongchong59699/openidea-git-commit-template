@@ -1,11 +1,11 @@
 id = "chongchong59699.git-commit-template"
 name = "Git Commit Template"
-version = "1.4.0"
+version = "1.4.1"
 description = "Visual Conventional Commits modal dialog for the Git Commit toolbar, with scope history, 72-char wrapping, 11 languages, and before-commit checks."
 authors = ["chongchong59699"]
 homepage = "https://github.com/chongchong59699/openidea-git-commit-template"
 license = "MIT"
-change-notes = "1.4.0 — Migrated to OpenIDEA v0.1.54 native modal dialogs ([[contributes.dialogs]], API 1.18): true resizable IDE dialog with Esc/OK/Cancel auto-close and zero high-risk capabilities (removed ide.commands)."
+change-notes = "1.4.1 — Faster dialog: the pending commit (which saves editors and diffs every included file) is read once per opening instead of three times, and previews are debounced. The subject is now optional: leave it empty to insert only the type prefix (e.g. `feat: `). 1.4.0 — Native modal dialog ([[contributes.dialogs]], API 1.18), zero high-risk capabilities."
 categories = ["vcs", "tools"]
 icon = "icon.svg"
 icon-dark = "icon_dark.svg"

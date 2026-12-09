@@ -30,7 +30,7 @@ Mounted directly on the Git Commit toolbar, clicking the icon opens a **native, 
 - **Complete Conventional Commits Support**:
   - **Commit Types**: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
   - **Scope History**: Free-text input + dropdown history remembering your 20 most recent scopes (with per-item removal).
-  - **Subject Validation & Length Counter**: Prevents accidental empty subjects and highlights headers exceeding 72 characters.
+  - **Optional Subject & Length Counter**: Leave the subject empty to insert only the type prefix (e.g. `feat: ` or `feat(api): `) and keep typing in the Commit box; headers over 72 characters are highlighted.
   - **72-Character Body Wrapping**: Word-aware wrapping for Latin scripts and clean character-boundary wrapping for CJK text.
   - **Breaking Changes**: Supports both `BREAKING CHANGE:` footer blocks and header `!` markers (e.g., `feat(api)!:`).
   - **Issue References**: Supports `Closes`, `Fixes`, and `Resolves` keywords (e.g., `128` → `Closes #128`) without corrupting normal English body paragraphs starting with words like *"Fix ..."* or *"Close ..."*.

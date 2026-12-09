@@ -403,7 +403,7 @@
           <div class="combo-menu" id="scopeMenu"></div>
         </div>
 
-        <label class="row-label" for="subjectInput"><span id="lblSubject">Subject</span><span class="req-dot">*</span></label>
+        <label class="row-label" for="subjectInput"><span id="lblSubject">Subject</span></label>
         <div>
           <input id="subjectInput" type="text" placeholder="Required: short imperative summary of the change" autocomplete="off" />
           <div class="field-hint">
@@ -491,7 +491,7 @@
       lblSkipCi: "Skip CI pipeline?",
       lblPreview: "Commit Message Preview",
       phScope: "Optional, e.g. auth, api, workflow",
-      phSubject: "Required: short imperative summary of the change",
+      phSubject: "Optional: short summary (leave empty to fill only the type prefix)",
       phBody: "Optional: motivation, context, or implementation details",
       phBreaking: "Optional: describe incompatible changes (auto-adds BREAKING CHANGE:)",
       phIssues: "Optional: e.g. #123, #456 (auto-adds keyword prefix)",
@@ -539,7 +539,7 @@
       lblSkipCi: "跳过 CI 流程?",
       lblPreview: "提交信息预览",
       phScope: "可选，如 auth、api、workflow",
-      phSubject: "必填：一句话概括本次变更",
+      phSubject: "可选：一句话概括本次变更（留空则只填入类型前缀）",
       phBody: "可选：详细描述改动背景、原因或实现要点",
       phBreaking: "可选：描述不兼容变更（自动添加 BREAKING CHANGE: 前缀）",
       phIssues: "可选：如 #123, #456（自动添加前缀）",
@@ -587,7 +587,7 @@
       lblSkipCi: "略過 CI 流程？",
       lblPreview: "提交訊息預覽",
       phScope: "選填，如 auth、api、workflow",
-      phSubject: "必填：一句話概括本次變更",
+      phSubject: "選填：一句話概括本次變更（留空則只填入類型前綴）",
       phBody: "選填：詳細描述改動背景、原因或實作重點",
       phBreaking: "選填：描述不相容變更（自動加上 BREAKING CHANGE: 前綴）",
       phIssues: "選填：如 #123, #456（自動加上前綴）",
@@ -635,7 +635,7 @@
       lblSkipCi: "CI パイプラインをスキップ",
       lblPreview: "コミットメッセージのプレビュー",
       phScope: "任意（例: auth, api, workflow）",
-      phSubject: "必須: 変更内容を1行で簡潔に入力",
+      phSubject: "任意: 変更内容を1行で要約（空欄なら種別だけ入力）",
       phBody: "任意: 変更の背景・理由・実装のポイントを記述",
       phBreaking: "任意: 非互換な変更内容を記述（BREAKING CHANGE: を自動付与）",
       phIssues: "任意（例: #123, #456）",
@@ -683,7 +683,7 @@
       lblSkipCi: "CI 파이프라인 건너뛰기?",
       lblPreview: "커밋 메시지 미리보기",
       phScope: "선택 사항 (예: auth, api, workflow)",
-      phSubject: "필수: 변경 사항을 한 줄로 요약",
+      phSubject: "선택 사항: 한 줄 요약 (비우면 유형 접두사만 입력)",
       phBody: "선택 사항: 변경 배경, 이유 및 구현 세부 정보",
       phBreaking: "선택 사항: 호환성 깨짐 설명 (BREAKING CHANGE: 자동 추가)",
       phIssues: "선택 사항 (예: #123, #456)",
@@ -731,7 +731,7 @@
       lblSkipCi: "Ignorer le pipeline CI ?",
       lblPreview: "Aperçu du message de commit",
       phScope: "Optionnel, ex. auth, api, workflow",
-      phSubject: "Obligatoire : résumé concis du changement",
+      phSubject: "Optionnel : résumé concis (vide = préfixe du type seulement)",
       phBody: "Optionnel : contexte, motivation ou détails d'implémentation",
       phBreaking: "Optionnel : changements incompatibles (préfixe BREAKING CHANGE: auto)",
       phIssues: "Optionnel : ex. #123, #456",
@@ -779,7 +779,7 @@
       lblSkipCi: "¿Omitir pipeline CI?",
       lblPreview: "Vista previa del commit",
       phScope: "Opcional, ej. auth, api, workflow",
-      phSubject: "Obligatorio: resumen breve del cambio",
+      phSubject: "Opcional: resumen breve (vacío = solo el prefijo del tipo)",
       phBody: "Opcional: contexto, motivo o detalles de implementación",
       phBreaking: "Opcional: cambios incompatibles (añade BREAKING CHANGE:)",
       phIssues: "Opcional: ej. #123, #456",
@@ -827,7 +827,7 @@
       lblSkipCi: "Pular pipeline de CI?",
       lblPreview: "Pré-visualização do commit",
       phScope: "Opcional, ex.: auth, api, workflow",
-      phSubject: "Obrigatório: resumo curto da alteração",
+      phSubject: "Opcional: resumo curto (vazio = apenas o prefixo do tipo)",
       phBody: "Opcional: contexto, motivação ou detalhes da implementação",
       phBreaking: "Opcional: mudanças incompatíveis (adiciona BREAKING CHANGE:)",
       phIssues: "Opcional: ex.: #123, #456",
@@ -875,7 +875,7 @@
       lblSkipCi: "Pominąć pipeline CI?",
       lblPreview: "Podgląd wiadomości commita",
       phScope: "Opcjonalnie, np. auth, api, workflow",
-      phSubject: "Wymagane: krótkie podsumowanie zmiany",
+      phSubject: "Opcjonalnie: krótkie podsumowanie (puste = tylko prefiks typu)",
       phBody: "Opcjonalnie: kontekst, powód lub szczegóły implementacji",
       phBreaking: "Opcjonalnie: opis zmian niekompatybilnych (BREAKING CHANGE:)",
       phIssues: "Opcjonalnie: np. #123, #456",
@@ -923,7 +923,7 @@
       lblSkipCi: "CI süreci atlansın mı?",
       lblPreview: "Commit Mesajı Önizlemesi",
       phScope: "İsteğe bağlı, örn. auth, api, workflow",
-      phSubject: "Zorunlu: değişikliği tek cümleyle özetleyin",
+      phSubject: "İsteğe bağlı: kısa özet (boşsa yalnızca tür öneki)",
       phBody: "İsteğe bağlı: arka plan, neden veya uygulama detayları",
       phBreaking: "İsteğe bağlı: uyumsuz değişiklikler (BREAKING CHANGE: eklenir)",
       phIssues: "İsteğe bağlı: örn. #123, #456",
@@ -971,7 +971,7 @@
       lblSkipCi: "Пропустить CI?",
       lblPreview: "Предпросмотр коммита",
       phScope: "Необязательно, напр. auth, api, workflow",
-      phSubject: "Обязательно: краткая суть изменений в одну строку",
+      phSubject: "Необязательно: краткая суть (пусто — только префикс типа)",
       phBody: "Необязательно: контекст, причины и детали реализации",
       phBreaking: "Необязательно: несовместимые изменения (добавит BREAKING CHANGE:)",
       phIssues: "Необязательно: напр. #123, #456",
@@ -1243,13 +1243,15 @@
     };
   }
 
+  // The plugin formats the preview (72-char wrapping and all); one request per pause in typing.
+  let previewTimer = 0;
   function requestPreview() {
-    const form = readForm();
-    if (hasBridge) {
-      send({ op: "preview", form });
-    } else {
-      renderPreview(buildStandalonePreview(form));
+    if (!hasBridge) {
+      renderPreview(buildStandalonePreview(readForm()));
+      return;
     }
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => send({ op: "preview", form: readForm() }), 80);
   }
 
   function showError(text) {
@@ -1306,15 +1308,9 @@
 
   function submitForm() {
     clearStatus();
-    const form = readForm();
-    if (!form.subject.trim()) {
-      subjectInput.classList.add("invalid");
-      subjectInput.focus();
-      showError(dict().errEmptySubject);
-      return;
-    }
-    subjectInput.classList.remove("invalid");
-    send({ op: "apply", form });
+    clearTimeout(previewTimer);
+    // An empty subject is fine: the plugin writes just the prefix, e.g. `feat: `.
+    send({ op: "apply", form: readForm() });
   }
 
   function closeDialog() {
@@ -1395,7 +1391,6 @@
     }
   });
 
-  renderTypeRadios("feat");
   applyLocale(currentLocaleKey);
 
   // Standalone demo mode for documentation screenshots when opened outside OpenIDEA.
@@ -1450,8 +1445,10 @@
     populateForm(demoSamples[currentLocaleKey] || demoSamples["en"]);
     requestPreview();
   } else {
+    // In the IDE the plugin's `init` (sent on `ready`) carries the form and its preview:
+    // draw a local placeholder instead of a round trip that `init` would overwrite.
     populateForm({});
-    requestPreview();
+    renderPreview(buildStandalonePreview(readForm()));
   }
 
   if (window.openidea && typeof window.openidea.onMessage === "function") {
