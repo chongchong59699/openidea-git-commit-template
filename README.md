@@ -1,5 +1,7 @@
 # Git Commit Template for OpenIDEA
 
+[![OpenIDEA Downloads](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/chongchong59699/openidea-git-commit-template/badges/downloads.json)](https://github.com/l0ng-ai/openidea-plugins/blob/main/plugins/chongchong59699.git-commit-template.toml)
+
 **English** | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md)
 
 A visual **Conventional Commits** template plugin for **OpenIDEA** (`v0.1.54+`, Plugin API `^1.18`).

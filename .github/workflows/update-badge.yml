@@ -1,0 +1,106 @@
+name: Update Downloads Badge
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/update-badge.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-downloads-badge
+  cancel-in-progress: true
+
+jobs:
+  update-badge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compute cumulative OpenIDEA marketplace downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.request
+
+          PLUGIN_PREFIX = "chongchong59699.git-commit-template-"
+          RELEASE_API = "https://api.github.com/repos/l0ng-ai/openidea-plugins/releases/tags/index"
+
+          def fetch_json(url: str, with_auth: bool = False):
+              headers = {"User-Agent": "openidea-git-commit-template-badge"}
+              if with_auth and os.environ.get("GH_TOKEN"):
+                  headers["Authorization"] = f"Bearer {os.environ['GH_TOKEN']}"
+              req = urllib.request.Request(url, headers=headers)
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  return json.loads(resp.read().decode("utf-8"))
+
+          release = fetch_json(RELEASE_API, with_auth=True)
+          assets = release.get("assets", [])
+
+          history = {}
+          for asset in assets:
+              if asset.get("name") == "downloads-history.json":
+                  history = fetch_json(asset["browser_download_url"])
+                  break
+
+          by_id = dict(history)
+          for asset in assets:
+              name = asset.get("name", "")
+              if name.startswith(PLUGIN_PREFIX) and name.endswith(".oiplugin"):
+                  by_id[asset["node_id"]] = {
+                      "name": name,
+                      "downloads": int(asset.get("download_count") or 0),
+                  }
+
+          total = sum(
+              int(entry.get("downloads") or 0)
+              for entry in by_id.values()
+              if isinstance(entry, dict)
+              and entry.get("name", "").startswith(PLUGIN_PREFIX)
+              and entry.get("name", "").endswith(".oiplugin")
+          )
+
+          badge = {
+              "schemaVersion": 1,
+              "label": "OpenIDEA Downloads",
+              "message": str(total),
+              "color": "blue",
+          }
+          with open("/tmp/downloads.json", "w", encoding="utf-8") as f:
+              json.dump(badge, f, indent=2)
+              f.write("\n")
+          print(f"Computed total downloads: {total}")
+          PY
+
+      - name: Publish downloads.json to badges branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/badges-repo
+          cd /tmp/badges-repo
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+          if git ls-remote --exit-code --heads origin badges >/dev/null 2>&1; then
+            git fetch -q --depth=1 origin badges
+            git checkout -q -B badges FETCH_HEAD
+          else
+            git checkout -q --orphan badges
+          fi
+
+          cp /tmp/downloads.json ./downloads.json
+          git add downloads.json
+          if git diff --cached --quiet; then
+            echo "No change in downloads.json; skipping push."
+          else
+            git commit -q -m "chore: update OpenIDEA downloads badge"
+            git push -q origin badges
+          fi
